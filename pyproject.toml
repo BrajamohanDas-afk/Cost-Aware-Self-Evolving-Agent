@@ -1,0 +1,26 @@
+[project]
+name = "harnessworld"
+version = "0.1.0"
+description = "Cost-aware self-evolving agent harness."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic-settings>=2",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
