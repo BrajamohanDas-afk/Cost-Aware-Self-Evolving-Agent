@@ -16,6 +16,16 @@ def main() -> None:
     elif args.command == "fetch-data":
         from harnessworld import benchmarks
 
+        counts = benchmarks.fetch_data()
+        splits = benchmarks.load_splits()
+        held_in, held_out = splits["held_in"], splits["held_out"]
+        print(
+            " | ".join(
+                f"{name} {counts[name]} held_in={len(held_in[name])} held_out={len(held_out[name])}"
+                for name in ("humaneval", "spider")
+            )
+            + f" | split_hash={benchmarks.split_hash(splits)}"
+        )
 
 
 if __name__ == "__main__":

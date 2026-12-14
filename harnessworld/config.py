@@ -4,9 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = (
-        "postgresql+psycopg://harnessworld:harnessworld@localhost:5433/harnessworld"
-    )
+    database_url: str = "postgresql+psycopg://harnessworld:harnessworld@localhost:5433/harnessworld"
     openrouter_api_key: str | None = None
     cheap_model: str = "deepseek/deepseek-v4-flash"
     strong_model: str = "deepseek/deepseek-v4-flash"
