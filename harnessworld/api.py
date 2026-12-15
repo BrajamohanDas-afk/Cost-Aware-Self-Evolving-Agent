@@ -7,11 +7,11 @@ import json
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 
-from harnessworld import benchmarks, evolve, metrics
+from harnessworld import benchmarks, evolve, metrics, report
 from harnessworld.config import settings
 from harnessworld.db import (
     Harness,
@@ -341,3 +341,11 @@ def api_run(run_id: int):
                 "error": run.error,
             }
         )
+
+
+@app.get("/runs/{run_id}/report", response_class=PlainTextResponse)
+def run_report(run_id: int):
+    with SessionLocal() as session:
+        if session.get(Run, run_id) is None:
+            raise HTTPException(status_code=404, detail="run not found")
+        return PlainTextResponse(report.render(session, run_id))

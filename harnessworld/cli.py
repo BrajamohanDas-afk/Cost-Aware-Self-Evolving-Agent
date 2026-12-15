@@ -14,6 +14,9 @@ def main() -> None:
     run_parser.add_argument("--depth", type=int, default=settings.depth)
     run_parser.add_argument("--budget", type=float, default=settings.budget_usd)
     run_parser.add_argument("--dry-run", action="store_true")
+    report_parser = subparsers.add_parser("report")
+    report_parser.add_argument("--run", type=int, required=True)
+    report_parser.add_argument("--out", default="runs/report.md")
     args = parser.parse_args()
 
     if args.command == "init-db":
@@ -67,6 +70,12 @@ def main() -> None:
                 print(f"error: {run.error}")
             if run.status != "done":
                 raise SystemExit(1)
+    elif args.command == "report":
+        from harnessworld import report
+        from harnessworld.db import SessionLocal
+
+        with SessionLocal() as session:
+            print(report.write(session, args.run, args.out))
 
 
 if __name__ == "__main__":
