@@ -18,3 +18,10 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+PRICES: dict[str, tuple[float, float]] = {
+    "deepseek/deepseek-v4-flash": (0.09, 0.18),
+    "qwen/qwen4-35b-a3b": (0.024, 0.144),
+    "google/gemini-2.5-flash-lite": (0.10, 0.40),
+    "deepseek/deepseek-v4.1-flash": (0.14, 0.42),
+}

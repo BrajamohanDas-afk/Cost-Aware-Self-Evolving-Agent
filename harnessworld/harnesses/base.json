@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "system_prompt": "You are a precise coding assistant. Answer with a single fenced code block and nothing else.",
+  "hints": [],
+  "self_check": false,
+  "retry_on_parse_error": true,
+  "max_tokens": 700,
+  "temperature": 0.2,
+  "few_shot": "none"
+}
