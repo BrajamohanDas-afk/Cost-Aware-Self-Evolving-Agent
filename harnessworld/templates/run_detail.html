@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Run #{{ run.id }} · HarnessWorld{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <a href="/" class="text-sky-400 hover:underline text-sm">&larr; All runs</a>
+  <h1 class="text-2xl font-bold mt-1">Run #{{ run.id }}</h1>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <div class="text-xs text-slate-400">Spent / Budget</div>
+    <div class="text-lg font-semibold">${{ '%.6f'|format(kpis.spent_usd or 0) }}</div>
+    <div class="text-xs text-slate-500">of ${{ '%.2f'|format(kpis.budget_usd or 0) }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <div class="text-xs text-slate-400">Executions</div>
+    <div class="text-lg font-semibold">{{ kpis.real_executions }} / {{ kpis.baseline_executions }}</div>
+    <div class="text-xs text-slate-500">saved {{ '%.1f'|format(kpis.exec_savings * 100) if kpis.exec_savings is not none else '—' }}%</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <div class="text-xs text-slate-400">q_in / q_out</div>
+    <div class="text-lg font-semibold">{{ '%.3f'|format(kpis.q_in) if kpis.q_in is not none else '—' }} / {{ '%.3f'|format(kpis.q_out) if kpis.q_out is not none else '—' }}</div>
+    <div class="text-xs text-slate-500">Δ {{ '%.3f'|format(kpis.q_in_delta) if kpis.q_in_delta is not none else '—' }} / {{ '%.3f'|format(kpis.q_out_delta) if kpis.q_out_delta is not none else '—' }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <div class="text-xs text-slate-400">WM MAE / Bias</div>
+    <div class="text-lg font-semibold">{{ '%.4f'|format(kpis.mae) if kpis.mae is not none else '—' }} / {{ '%.4f'|format(kpis.bias) if kpis.bias is not none else '—' }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <div class="text-xs text-slate-400">Accepted</div>
+    <div class="text-lg font-semibold">{{ kpis.accepted_count }}</div>
+    <div class="text-xs text-slate-500">rounds {{ kpis.rounds_done }}/{{ kpis.rounds_total }}</div>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <div class="text-xs text-slate-400">q_in start → final</div>
+    <div class="text-lg font-semibold">{{ '%.3f'|format(kpis.q_in_start) if kpis.q_in_start is not none else '—' }} → {{ '%.3f'|format(kpis.q_in) if kpis.q_in is not none else '—' }}</div>
+    <div class="text-xs text-slate-500">q_out {{ '%.3f'|format(kpis.q_out_start) if kpis.q_out_start is not none else '—' }} → {{ '%.3f'|format(kpis.q_out) if kpis.q_out is not none else '—' }}</div>
+  </div>
+</div>
+
+{% with rounds_done = kpis.rounds_done, spent_usd = kpis.spent_usd, task_progress = run.stage or '' %}
+{% include "_live.html" %}
+{% endwith %}
+
+<div class="grid md:grid-cols-2 gap-4 my-6">
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <h2 class="text-sm font-semibold text-slate-300 mb-2">Predicted vs Actual q_in</h2>
+    <canvas id="chart-pred" height="180"></canvas>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <h2 class="text-sm font-semibold text-slate-300 mb-2">Cumulative Spend (USD)</h2>
+    <canvas id="chart-spend" height="180"></canvas>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <h2 class="text-sm font-semibold text-slate-300 mb-2">Executions</h2>
+    <canvas id="chart-execs" height="180"></canvas>
+  </div>
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+    <h2 class="text-sm font-semibold text-slate-300 mb-2">Quality Trajectory</h2>
+    <canvas id="chart-trajectory" height="180"></canvas>
+  </div>
+</div>
+
+<script id="chart-data" type="application/json">{{ charts|tojson }}</script>
+<script>
+(function () {
+  var el = document.getElementById('chart-data');
+  if (!el) return;
+  var d;
+  try { d = JSON.parse(el.textContent); } catch (e) { return; }
+  if (!d || typeof Chart === 'undefined') return;
+
+  var line = function (label, data, color) {
+    return { label: label, data: data, borderColor: color, backgroundColor: color, tension: 0.25, spanGaps: true, pointRadius: 3 };
+  };
+  var make = function (id, cfg) {
+    var cv = document.getElementById(id);
+    if (!cv) return;
+    new Chart(cv, cfg);
+  };
+
+  if (d.pred_vs_actual) {
+    var p = d.pred_vs_actual;
+    make('chart-pred', {
+      type: 'line',
+      data: {
+        labels: p.labels || [],
+        datasets: [
+          line('calibrated', p.calibrated || [], '#38bdf8'),
+          line('raw', p.raw || [], '#f59e0b'),
+          line('actual', p.actual || [], '#34d399')
+        ]
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: false } } }
+    });
+  }
+
+  if (d.spend) {
+    var s = d.spend;
+    make('chart-spend', {
+      type: 'line',
+      data: {
+        labels: s.labels || [],
+        datasets: [
+          line('spent', s.spent || [], '#38bdf8'),
+          line('baseline', s.baseline || [], '#94a3b8')
+        ]
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  if (d.execs) {
+    var x = d.execs;
+    make('chart-execs', {
+      type: 'bar',
+      data: {
+        labels: x.labels || [],
+        datasets: [
+          { label: 'real', data: x.real || [], backgroundColor: '#38bdf8' },
+          { label: 'baseline', data: x.baseline || [], backgroundColor: '#475569' }
+        ]
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  if (d.trajectory) {
+    var t = d.trajectory;
+    var acc = (t.accepted || []).map(function (a, i) { return a ? (t.q_all || [])[i] : null; });
+    make('chart-trajectory', {
+      type: 'line',
+      data: {
+        labels: t.labels || [],
+        datasets: [
+          line('q_all', t.q_all || [], '#38bdf8'),
+          { label: 'accepted', data: acc, showLine: false, pointRadius: 5, pointBackgroundColor: '#34d399', pointBorderColor: '#34d399' }
+        ]
+      },
+      options: { responsive: true, scales: { y: { beginAtZero: false } } }
+    });
+  }
+})();
+</script>
+
+<h2 class="text-lg font-semibold mb-2">Rounds</h2>
+<div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-lg mb-6">
+  <table class="w-full text-sm text-left">
+    <thead class="text-slate-400 border-b border-slate-800">
+      <tr>
+        <th class="px-3 py-2">#</th>
+        <th class="px-3 py-2">Rationale</th>
+        <th class="px-3 py-2">Pred in</th>
+        <th class="px-3 py-2">Actual in</th>
+        <th class="px-3 py-2">Actual out</th>
+        <th class="px-3 py-2">Accepted</th>
+        <th class="px-3 py-2">Behavior</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rounds %}
+      <tr class="border-b border-slate-800/60">
+        <td class="px-3 py-2">{{ r.idx }}</td>
+        <td class="px-3 py-2 max-w-xs" title="{{ r.rationale or '' }}">{{ (r.rationale or '')|truncate(120) }}</td>
+        <td class="px-3 py-2">{{ '%.3f'|format(r.predicted_in) if r.predicted_in is not none else '—' }}</td>
+        <td class="px-3 py-2">{{ '%.3f'|format(r.actual_in) if r.actual_in is not none else '—' }}</td>
+        <td class="px-3 py-2">{{ '%.3f'|format(r.actual_out) if r.actual_out is not none else '—' }}</td>
+        <td class="px-3 py-2">{{ 'accepted' if r.accepted else 'rejected' if r.accepted is not none else '—' }}</td>
+        <td class="px-3 py-2 max-w-xs" title="{{ r.behavior or '' }}">{{ (r.behavior or '')|truncate(120) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="px-3 py-4 text-slate-500">No rounds yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">Harness Timeline</h2>
+<ul class="space-y-2">
+  {% for h in harnesses %}
+  <li class="bg-slate-900 border border-slate-800 rounded-lg p-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+    <a href="/runs/{{ run.id }}/harness/{{ h.id }}" class="text-sky-400 hover:underline font-medium">#{{ h.id }}</a>
+    <span class="text-slate-400">round {{ h.round_idx }}</span>
+    <span class="font-mono text-xs text-slate-400">{{ h.hash8 }}</span>
+    <span class="text-slate-300">{{ (h.rationale or '')|truncate(120) }}</span>
+  </li>
+  {% else %}
+  <li class="text-slate-500 text-sm">No harnesses yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

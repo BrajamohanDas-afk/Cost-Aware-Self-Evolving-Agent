@@ -1,0 +1,6 @@
+<div id="live" hx-get="/runs/{{ run.id }}/live" hx-trigger="every 2s" hx-swap="outerHTML" class="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+  <span class="font-medium">{{ run.status }}</span>
+  <span class="text-slate-400">stage: {{ task_progress }}</span>
+  <span class="text-slate-400">round {{ rounds_done }}/{{ run.rounds }}</span>
+  <span class="text-slate-400">${{ '%.6f'|format(spent_usd or 0) }} / ${{ '%.2f'|format(run.budget_usd or 0) }}</span>
+</div>

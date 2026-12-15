@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Harness #{{ harness.id }} · Run #{{ run.id }}{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <a href="/runs/{{ run.id }}" class="text-sky-400 hover:underline text-sm">&larr; Back to run #{{ run.id }}</a>
+</div>
+<h1 class="text-2xl font-bold mb-1">Harness #{{ harness.id }}</h1>
+<div class="text-sm text-slate-400 mb-4 flex flex-wrap gap-x-6">
+  <span>Round {{ harness.round_idx }}</span>
+  <span class="font-mono">hash: {{ harness.hash }}</span>
+</div>
+{% if harness.rationale %}
+<p class="bg-slate-900 border border-slate-800 rounded-lg p-4 mb-4 text-sm text-slate-200">{{ harness.rationale }}</p>
+{% endif %}
+<h2 class="text-lg font-semibold mb-2">Harness JSON</h2>
+<pre class="bg-slate-900 border border-slate-800 rounded-lg p-4 mb-6 text-xs overflow-x-auto text-slate-200">{{ harness.json_pretty }}</pre>
+<h2 class="text-lg font-semibold mb-2">Diff</h2>
+<pre class="bg-slate-900 border border-slate-800 rounded-lg p-4 text-xs overflow-x-auto text-slate-200">{{ harness.diff_pretty }}</pre>
+{% endblock %}
