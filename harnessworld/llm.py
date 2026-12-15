@@ -6,7 +6,7 @@ import openai
 from openai import OpenAI
 from sqlalchemy import func
 
-from harnessworld.config import PRICES, settings
+from harnessworld.config import PRICES, REASONING_MODELS, settings
 from harnessworld.db import LlmCache, LlmCall, Run
 
 
@@ -21,9 +21,15 @@ def _fake(role: str) -> str:
     if role == "task":
         return "```python\ndef solution():\n    return 0\n```"
     if role == "proposer":
-        return '{"edits": []}'
+        return (
+            '{"edits": [{"rationale": "Enable self-check to verify edge cases.", '
+            '"ops": [{"op": "replace", "path": "/self_check", "value": true}]}]}'
+        )
     if role == "world_model":
-        return '{"predictions": []}'
+        return (
+            '{"predictions": [{"predicted_in": 0.5, "predicted_out": 0.5, '
+            '"predicted_behavior": "Fake prediction.", "confidence": 0.5}]}'
+        )
     if role == "behavior":
         return "The agent answered tasks without errors."
     return "ok"
@@ -65,6 +71,11 @@ def _complete(
         raise ValueError(f"unknown provider: {provider}")
 
     fmt = {"type": "json_object"} if json_mode else openai.NOT_GIVEN
+    extra = (
+        {"extra_body": {"reasoning": {"max_tokens": settings.reasoning_max_tokens}}}
+        if model in REASONING_MODELS
+        else {}
+    )
     start = time.perf_counter()
     for attempt in range(3):
         try:
@@ -74,6 +85,7 @@ def _complete(
                 temperature=temperature,
                 max_tokens=max_tokens,
                 response_format=fmt,
+                **extra,
             )
             break
         except openai.APIStatusError as exc:

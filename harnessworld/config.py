@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     k: int = 4
     depth: int = 2
     dry_run: bool = False
+    reasoning_max_tokens: int = 300
 
 
 settings = Settings()
@@ -26,3 +27,5 @@ PRICES: dict[str, tuple[float, float]] = {
     "deepseek/deepseek-v4.1-flash": (0.14, 0.42),
     "z-ai/glm-5.3-flash": (0.042, 0.184),
 }
+
+REASONING_MODELS = {"z-ai/glm-5.3-flash"}
