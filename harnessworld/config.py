@@ -24,4 +24,5 @@ PRICES: dict[str, tuple[float, float]] = {
     "qwen/qwen4-35b-a3b": (0.024, 0.144),
     "google/gemini-2.5-flash-lite": (0.10, 0.40),
     "deepseek/deepseek-v4.1-flash": (0.14, 0.42),
+    "z-ai/glm-5.3-flash": (0.042, 0.184),
 }
