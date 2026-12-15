@@ -17,13 +17,40 @@ class BudgetExceeded(RuntimeError):
 _NO_RETRY_STATUS = (400, 401, 403)
 
 
-def _fake(role: str) -> str:
+def _fake(role: str, messages: list[dict] | None = None) -> str:
     if role == "task":
         return "```python\ndef solution():\n    return 0\n```"
     if role == "proposer":
-        return (
-            '{"edits": [{"rationale": "Enable self-check to verify edge cases.", '
-            '"ops": [{"op": "replace", "path": "/self_check", "value": true}]}]}'
+        h = {}
+        for m in messages or []:
+            if m.get("role") != "user":
+                continue
+            try:
+                payload = json.loads(m.get("content", ""))
+            except (TypeError, ValueError):
+                payload = {}
+            if isinstance(payload, dict):
+                if isinstance(payload.get("harness"), dict):
+                    h = payload["harness"]
+                elif (
+                    isinstance(payload.get("candidates"), list)
+                    and payload["candidates"]
+                    and isinstance(payload["candidates"][0], dict)
+                    and isinstance(payload["candidates"][0].get("harness"), dict)
+                ):
+                    h = payload["candidates"][0]["harness"]
+            break
+        current = float(h.get("temperature", 0.2))
+        new = 0.3 if abs(current - 0.2) < 1e-9 else 0.2
+        return json.dumps(
+            {
+                "edits": [
+                    {
+                        "rationale": "Fake dry-run edit: adjust temperature.",
+                        "ops": [{"op": "replace", "path": "/temperature", "value": new}],
+                    }
+                ]
+            }
         )
     if role == "world_model":
         return (
@@ -151,6 +178,7 @@ def chat(
             )
         )
         session.flush()
+        session.commit()
         return payload.get("content", "")
 
     spent = (
@@ -162,7 +190,7 @@ def chat(
         raise BudgetExceeded(f"spent {spent} >= budget {run.budget_usd}")
 
     if eff == "fake":
-        content = _fake(role)
+        content = _fake(role, messages)
         p = c = 0
         usd = 0.0
         ms = 0
@@ -175,10 +203,13 @@ def chat(
             max_tokens=max_tokens,
             json_mode=json_mode,
         )
-        if model not in PRICES:
-            raise ValueError(f"no price for model: {model}")
-        in_price, out_price = PRICES[model]
-        usd = p / 1e6 * in_price + c / 1e6 * out_price
+        if eff == "ollama":
+            usd = 0.0
+        else:
+            if model not in PRICES:
+                raise ValueError(f"no price for model: {model}")
+            in_price, out_price = PRICES[model]
+            usd = p / 1e6 * in_price + c / 1e6 * out_price
 
     session.add(
         LlmCache(
@@ -206,4 +237,5 @@ def chat(
         )
     )
     session.flush()
+    session.commit()
     return content

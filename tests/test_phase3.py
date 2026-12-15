@@ -101,7 +101,8 @@ def test_proposer_dry_run(monkeypatch):
         transitions=[],
     )
     assert len(edits) == 1
-    assert edits[0]["harness"]["self_check"] is True
+    assert edits[0]["harness"]["temperature"] == pytest.approx(0.3)
+    assert edits[0]["harness"]["version"] == base["version"] + 1
 
     prediction = {
         "predicted_in": 0.6,
@@ -120,7 +121,10 @@ def test_proposer_dry_run(monkeypatch):
         q_out=0.4,
         transitions=[],
     )
-    assert followups == [None]
+    assert len(followups) == 1
+    assert followups[0] is not None
+    assert followups[0]["harness"]["temperature"] == pytest.approx(0.2)
+    assert followups[0]["harness"]["version"] == base["version"] + 2
 
     skipped = proposer.propose_followups(
         session,
